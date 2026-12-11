@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Badge, Button, Card, Form, Table } from 'react-bootstrap';
 import { useDispatch, useSelector } from 'react-redux';
-import { RootState, updateVaultLifecycle } from '../store/store';
+import { AppDispatch, persistVaultLifecycle, RootState } from '../store/store';
 import type { VaultLifecycleState } from '../types/rfp';
 
 export function VaultRepositoryView() {
-  const dispatch = useDispatch();
+  const dispatch = useDispatch<AppDispatch>();
   const documents = useSelector((state: RootState) => state.rfpEngine.vaultDocuments);
   const [filter, setFilter] = useState<'ALL' | VaultLifecycleState>('ALL');
 
@@ -76,7 +76,7 @@ export function VaultRepositoryView() {
                     variant="outline-primary"
                     onClick={() =>
                       dispatch(
-                        updateVaultLifecycle({
+                        persistVaultLifecycle({
                           id: doc.id,
                           lifecycleState:
                             doc.lifecycleState === 'Approved' ? 'Deprecated' : 'Approved',

@@ -10,7 +10,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { CodebaseExplorerView } from './components/CodebaseExplorerView';
 import { ComplianceMatrixView } from './components/ComplianceMatrixView';
@@ -24,6 +24,8 @@ import { authorizedFetch } from './services/apiClient';
 import { clearSession } from './store/authSlice';
 import {
   ActiveNavSection,
+  AppDispatch,
+  fetchWorkspaceFromSql,
   RootState,
   setActiveNav,
   setActiveRole,
@@ -45,10 +47,18 @@ const NAV_ITEMS: Array<{
 ];
 
 export default function App() {
-  const dispatch = useDispatch();
-  const { activeNav, activeRole, tenant } = useSelector((state: RootState) => state.rfp);
-  const { user, refreshToken } = useSelector((state: RootState) => state.auth);
+  const dispatch = useDispatch<AppDispatch>();
+  const { activeNav, activeRole, tenant, loadingFromSql, sqlError } = useSelector(
+    (state: RootState) => state.rfp
+  );
+  const { accessToken, user, refreshToken } = useSelector((state: RootState) => state.auth);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (accessToken) {
+      dispatch(fetchWorkspaceFromSql());
+    }
+  }, [accessToken, dispatch]);
 
   const currentNavLabel =
     NAV_ITEMS.find((n) => n.id === activeNav)?.label ?? 'Overview & Analytics';
@@ -201,13 +211,26 @@ export default function App() {
           </header>
 
           <main className="flex-1 p-4 sm:p-8 max-w-[1320px] w-full mx-auto">
-            {activeNav === 'overview' && <OverviewAnalyticsView />}
-            {activeNav === 'vault' && <KnowledgeVaultView />}
-            {activeNav === 'matrix' && <ComplianceMatrixView />}
-            {activeNav === 'drafting' && <RagDraftingView />}
-            {activeNav === 'gaps-workflow' && <GapsAndWorkflowView />}
-            {activeNav === 'export-admin' && <ExportAndAdminView />}
-            {activeNav === 'codebase' && <CodebaseExplorerView />}
+            {sqlError && (
+              <div className="mb-4 p-3 rounded-lg border border-rose-200 bg-rose-50 text-xs text-rose-800">
+                {sqlError}
+              </div>
+            )}
+            {loadingFromSql ? (
+              <div className="bg-white border border-slate-200 rounded-xl p-8 text-sm text-slate-600">
+                Loading workspace data from SQL database...
+              </div>
+            ) : (
+              <>
+                {activeNav === 'overview' && <OverviewAnalyticsView />}
+                {activeNav === 'vault' && <KnowledgeVaultView />}
+                {activeNav === 'matrix' && <ComplianceMatrixView />}
+                {activeNav === 'drafting' && <RagDraftingView />}
+                {activeNav === 'gaps-workflow' && <GapsAndWorkflowView />}
+                {activeNav === 'export-admin' && <ExportAndAdminView />}
+                {activeNav === 'codebase' && <CodebaseExplorerView />}
+              </>
+            )}
           </main>
         </div>
       </div>

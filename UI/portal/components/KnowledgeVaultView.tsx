@@ -2,9 +2,10 @@ import { AlertTriangle, CheckCircle2, Plus, Search } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
-  addVaultDocument,
+  AppDispatch,
+  ingestVaultDocToSql,
   RootState,
-  setVaultLifecycle,
+  updateVaultLifecycleInSql,
 } from '../store/rfpStore';
 import type {
   ClientSizeTier,
@@ -13,7 +14,7 @@ import type {
 } from '../types/rfp';
 
 export function KnowledgeVaultView() {
-  const dispatch = useDispatch();
+  const dispatch = useDispatch<AppDispatch>();
   const documents = useSelector((state: RootState) => state.rfp.vaultDocuments);
 
   const [lifecycleFilter, setLifecycleFilter] = useState<'ALL' | VaultLifecycleState>('ALL');
@@ -51,7 +52,7 @@ export function KnowledgeVaultView() {
       : undefined;
 
     dispatch(
-      addVaultDocument({
+      ingestVaultDocToSql({
         id: `v-${Date.now()}`,
         fileName: fileName.trim(),
         category,
@@ -335,7 +336,7 @@ export function KnowledgeVaultView() {
                       value={doc.lifecycleState}
                       onChange={(e) =>
                         dispatch(
-                          setVaultLifecycle({
+                          updateVaultLifecycleInSql({
                             id: doc.id,
                             lifecycleState: e.target.value as VaultLifecycleState,
                           })

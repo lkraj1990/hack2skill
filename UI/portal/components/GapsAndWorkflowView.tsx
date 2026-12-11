@@ -4,15 +4,17 @@ import { useDispatch, useSelector } from 'react-redux';
 import {
   addAuditComment,
   advanceApprovalGate,
+  AppDispatch,
   assignSmeToRequirement,
   RootState,
   selectRequirement,
-  toggleGapResolved,
+  syncRequirementToSql,
+  toggleGapInSql,
 } from '../store/rfpStore';
 
 export function GapsAndWorkflowView() {
-  const dispatch = useDispatch();
-  const { gaps, requirements, selectedRequirementId } = useSelector(
+  const dispatch = useDispatch<AppDispatch>();
+  const { gaps, requirements, selectedRequirementId, activeRole } = useSelector(
     (state: RootState) => state.rfp
   );
 
@@ -41,8 +43,53 @@ export function GapsAndWorkflowView() {
   const handleCommentSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!selected || !commentText.trim()) return;
-    dispatch(addAuditComment({ id: selected.id, message: commentText }));
+    const message = commentText.trim();
+    const newEntry = {
+      id: `aud-${Date.now()}`,
+      actor: activeRole === 'Proposal Manager' ? 'Alex Rivera' : activeRole,
+      role: activeRole,
+      message,
+      version: `1.${selected.auditTrail.length}`,
+      timestampUtc: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
+    };
+    dispatch(addAuditComment({ id: selected.id, message }));
+    dispatch(
+      syncRequirementToSql({
+        id: selected.id,
+        auditTrail: [...selected.auditTrail, newEntry],
+      })
+    );
     setCommentText('');
+  };
+
+  const handleAdvanceGate = () => {
+    if (!selected) return;
+    const order = [
+      'SME Draft Completion',
+      'Compliance / Legal Sign-off',
+      'Executive Approval Gate',
+      'Ready for Export',
+    ] as const;
+    const idx = order.indexOf(selected.approvalStage);
+    if (idx < 0 || idx >= order.length - 1) return;
+    const nextStage = order[idx + 1];
+    const gateEntry = {
+      id: `aud-${Date.now()}`,
+      actor: activeRole,
+      role: activeRole,
+      message: `Approved gate transition to "${nextStage}".`,
+      version: `1.${selected.auditTrail.length}`,
+      timestampUtc: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
+    };
+    dispatch(advanceApprovalGate(selected.id));
+    dispatch(
+      syncRequirementToSql({
+        id: selected.id,
+        approvalStage: nextStage,
+        flaggedForAddendumReReview: false,
+        auditTrail: [...selected.auditTrail, gateEntry],
+      })
+    );
   };
 
   return (
@@ -98,7 +145,7 @@ export function GapsAndWorkflowView() {
                   <td className="py-3.5 px-4 text-right whitespace-nowrap">
                     <button
                       type="button"
-                      onClick={() => dispatch(toggleGapResolved(gap.id))}
+                      onClick={() => dispatch(toggleGapInSql(gap.id))}
                       className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
                         gap.resolved
                           ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -172,7 +219,7 @@ export function GapsAndWorkflowView() {
               <button
                 type="button"
                 disabled={selected.approvalStage === 'Ready for Export'}
-                onClick={() => dispatch(advanceApprovalGate(selected.id))}
+                onClick={handleAdvanceGate}
                 className="px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:bg-emerald-700 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 self-start sm:self-auto"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -229,15 +276,23 @@ export function GapsAndWorkflowView() {
                 <label className="block font-medium text-slate-600 mb-1">Assigned SME</label>
                 <select
                   value={selected.assignedSme}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const assignedSme = e.target.value;
                     dispatch(
                       assignSmeToRequirement({
                         id: selected.id,
-                        assignedSme: e.target.value,
+                        assignedSme,
                         dueDate: selected.dueDate,
                       })
-                    )
-                  }
+                    );
+                    dispatch(
+                      syncRequirementToSql({
+                        id: selected.id,
+                        assignedSme,
+                        dueDate: selected.dueDate,
+                      })
+                    );
+                  }}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                 >
                   <option value="Jane Doe">Jane Doe (Cloud & SLA)</option>
@@ -251,15 +306,23 @@ export function GapsAndWorkflowView() {
                 <input
                   type="date"
                   value={selected.dueDate}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const dueDate = e.target.value;
                     dispatch(
                       assignSmeToRequirement({
                         id: selected.id,
                         assignedSme: selected.assignedSme,
-                        dueDate: e.target.value,
+                        dueDate,
                       })
-                    )
-                  }
+                    );
+                    dispatch(
+                      syncRequirementToSql({
+                        id: selected.id,
+                        assignedSme: selected.assignedSme,
+                        dueDate,
+                      })
+                    );
+                  }}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
                 />
               </div>

@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { authorizedFetch } from '../services/apiClient';
 import {
+  AppDispatch,
   appendParsedRequirements,
-  applyAddendumDiffToMatrix,
+  applyAddendumDiffInSql,
   RootState,
   selectRequirement,
   setActiveNav,
@@ -12,7 +13,7 @@ import {
 import type { ComplianceStatus } from '../types/rfp';
 
 export function ComplianceMatrixView() {
-  const dispatch = useDispatch();
+  const dispatch = useDispatch<AppDispatch>();
   const { requirements, addendumDiffs, vaultDocuments } = useSelector(
     (state: RootState) => state.rfp
   );
@@ -226,7 +227,7 @@ export function ComplianceMatrixView() {
                 <button
                   type="button"
                   disabled={diff.applied}
-                  onClick={() => dispatch(applyAddendumDiffToMatrix(diff.id))}
+                  onClick={() => dispatch(applyAddendumDiffInSql(diff.id))}
                   className="px-3 py-1 font-medium rounded-md bg-slate-900 text-white hover:bg-slate-800 disabled:bg-emerald-700 disabled:opacity-90 transition-colors"
                 >
                   {diff.applied ? 'Synced & Flagged in Matrix' : 'Sync & Flag Affected Row'}

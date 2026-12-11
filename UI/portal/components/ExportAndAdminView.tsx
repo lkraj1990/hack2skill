@@ -1,11 +1,11 @@
 import { Download, Lock, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { RootState, setSubscriptionTier } from '../store/rfpStore';
+import { AppDispatch, RootState, updateTenantTierInSql } from '../store/rfpStore';
 import type { SubscriptionTier } from '../types/rfp';
 
 export function ExportAndAdminView() {
-  const dispatch = useDispatch();
+  const dispatch = useDispatch<AppDispatch>();
   const { activeProjectTitle, buyerOrganization, requirements, tenant, activeRole } = useSelector(
     (state: RootState) => state.rfp
   );
@@ -163,7 +163,7 @@ export function ExportAndAdminView() {
                 <button
                   key={tier}
                   type="button"
-                  onClick={() => dispatch(setSubscriptionTier(tier))}
+                  onClick={() => dispatch(updateTenantTierInSql(tier))}
                   className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                     tenant.tier === tier
                       ? 'bg-white text-slate-900 shadow-sm'

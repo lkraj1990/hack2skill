@@ -3,16 +3,18 @@ import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { authorizedFetch } from '../services/apiClient';
 import {
+  AppDispatch,
   applyRagDraftResult,
   RootState,
   selectRequirement,
   setRequirementTone,
+  syncRequirementToSql,
   updateDraftTextManual,
 } from '../store/rfpStore';
 import type { ResponseTone } from '../types/rfp';
 
 export function RagDraftingView() {
-  const dispatch = useDispatch();
+  const dispatch = useDispatch<AppDispatch>();
   const { requirements, selectedRequirementId, vaultDocuments } = useSelector(
     (state: RootState) => state.rfp
   );
@@ -40,6 +42,7 @@ export function RagDraftingView() {
       const res = await authorizedFetch('/api/rag/draft', {
         method: 'POST',
         body: JSON.stringify({
+          requirementId: selected.id,
           requirementText: selected.requirementText,
           referenceCode: selected.referenceCode,
           tone: selected.tone,
@@ -141,7 +144,10 @@ export function RagDraftingView() {
                 <button
                   key={tone}
                   type="button"
-                  onClick={() => dispatch(setRequirementTone({ id: selected.id, tone }))}
+                  onClick={() => {
+                    dispatch(setRequirementTone({ id: selected.id, tone }));
+                    dispatch(syncRequirementToSql({ id: selected.id, tone }));
+                  }}
                   className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                     selected.tone === tone
                       ? 'bg-white text-slate-900 shadow-sm'
@@ -195,6 +201,14 @@ export function RagDraftingView() {
                   updateDraftTextManual({
                     id: selected.id,
                     draftedResponse: e.target.value,
+                  })
+                )
+              }
+              onBlur={() =>
+                dispatch(
+                  syncRequirementToSql({
+                    id: selected.id,
+                    draftedResponse: selected.draftedResponse,
                   })
                 )
               }

@@ -1,20 +1,26 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Container, Form, Nav, Navbar, Tab, Tabs } from 'react-bootstrap';
 import { useDispatch, useSelector } from 'react-redux';
 import { ComplianceAndDraftingView } from './components/ComplianceAndDraftingView';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { VaultRepositoryView } from './components/VaultRepositoryView';
 import { logout } from './store/authSlice';
-import { RootState, setActiveRole } from './store/store';
+import { AppDispatch, fetchWorkspaceFromSqlDb, RootState, setActiveRole } from './store/store';
 import type { UserRole } from './types/rfp';
 
 export default function App() {
-  const dispatch = useDispatch();
+  const dispatch = useDispatch<AppDispatch>();
   const { activeRole, tenantName, subscriptionTier } = useSelector(
     (state: RootState) => state.rfpEngine
   );
   const { user, accessToken } = useSelector((state: RootState) => state.auth);
   const [tab, setTab] = useState('matrix');
+
+  useEffect(() => {
+    if (accessToken) {
+      dispatch(fetchWorkspaceFromSqlDb());
+    }
+  }, [accessToken, dispatch]);
 
   return (
     <div className="min-vh-100 bg-light">

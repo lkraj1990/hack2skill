@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using RfpEngine.Application.Contracts;
 using RfpEngine.Domain.Enum;
+using RfpEngine.Infrastructure.Persistence;
 
 namespace RfpEngine.Api.Endpoints;
 
@@ -26,6 +28,21 @@ public static class RfpEngineEndpoints
             .Produces<IReadOnlyList<VaultDocumentDto>>(StatusCodes.Status200OK)
             .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized);
 
+        /// <summary>Updates lifecycle state (Draft, Approved, Deprecated) in SQL database.</summary>
+        vault.MapPatch("/documents/{id:guid}/lifecycle", async (
+            Guid id,
+            [FromBody] UpdateLifecycleRequest body,
+            RfpEngineDbContext db,
+            CancellationToken ct) =>
+        {
+            var doc = await db.VaultDocuments.FirstOrDefaultAsync(d => d.Id == id, ct);
+            if (doc is null) return Results.NotFound();
+            doc.LifecycleState = body.LifecycleState;
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { doc.Id, doc.LifecycleState });
+        })
+        .WithSummary("Update Knowledge Vault document lifecycle state");
+
         /// <summary>Ingests and semantically tags a new Knowledge Vault document into encrypted storage.</summary>
         vault.MapPost("/documents", async (
             [FromBody] IngestVaultDocumentCommand command,
@@ -42,6 +59,24 @@ public static class RfpEngineEndpoints
 
         // Module 2: RFP Parser, Compliance Matrix & Addendum Diff
         var rfp = api.MapGroup("/rfp").WithTags("Module 2 - Compliance Matrix & Diff");
+
+        /// <summary>Lists active RFP projects from SQL database for the authenticated tenant.</summary>
+        rfp.MapGet("/projects", async (RfpEngineDbContext db, CancellationToken ct) =>
+            Results.Ok(await db.RfpProjects
+                .AsNoTracking()
+                .OrderBy(p => p.SubmissionDeadlineUtc)
+                .Select(p => new
+                {
+                    p.Id,
+                    p.Title,
+                    p.BuyerOrganization,
+                    p.Sector,
+                    p.EstimatedDealValueUsd,
+                    p.SubmissionDeadlineUtc,
+                    p.CurrentGateStage
+                })
+                .ToListAsync(ct)))
+            .WithSummary("List tenant RFP projects from SQL Server");
 
         /// <summary>Retrieves the structured Compliance Matrix for a given RFP project.</summary>
         rfp.MapGet("/projects/{projectId:guid}/compliance-matrix", async (
@@ -105,4 +140,6 @@ public static class RfpEngineEndpoints
         string TargetReferenceCode,
         string UpdatedClauseText
     );
+
+    public sealed record UpdateLifecycleRequest(VaultLifecycleState LifecycleState);
 }
