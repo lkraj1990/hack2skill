@@ -1,0 +1,25 @@
+# Google App Engine Standard configuration (Always Free F1 Tier)
+runtime: nodejs22
+service: default
+instance_class: F1
+
+automatic_scaling:
+  min_idle_instances: 0
+  max_idle_instances: 1
+  max_instances: 1
+
+handlers:
+  - url: /assets
+    static_dir: dist/assets
+    secure: always
+
+  - url: /(.*\.(js|css|svg|png|jpg|ico|json))$
+    static_files: dist/\1
+    upload: dist/.*\.(js|css|svg|png|jpg|ico|json)$
+    secure: always
+
+  # SPA fallback routes all React Router / protected paths to dist/index.html
+  - url: /.*
+    static_files: dist/index.html
+    upload: dist/index.html
+    secure: always

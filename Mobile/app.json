@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "TenderForge RFP",
+    "slug": "tenderforge-rfp-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.tenderforge.rfpmobile"
+    },
+    "android": {
+      "package": "com.tenderforge.rfpmobile"
+    }
+  }
+}

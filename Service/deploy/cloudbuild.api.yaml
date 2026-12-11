@@ -1,0 +1,45 @@
+# Google Cloud Build pipeline: Auto-deploys .NET 10 Minimal API on Git push
+# Configured for Google Cloud Free Tier (Cloud Run scale-to-zero: min-instances=0)
+substitutions:
+  _REGION: us-central1
+  _SERVICE_NAME: tenderforge-api
+  _REPO_NAME: tenderforge-repo
+
+steps:
+  # 1. Build & Push container image to Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-f'
+      - 'Service/Dockerfile'
+      - '-t'
+      - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO_NAME}/${_SERVICE_NAME}:$COMMIT_SHA'
+      - '.'
+
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO_NAME}/${_SERVICE_NAME}:$COMMIT_SHA'
+
+  # 2. Deploy .NET 10 Minimal API to Cloud Run (Free Tier: 0 min instances, 512Mi RAM)
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - '${_SERVICE_NAME}'
+      - '--image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO_NAME}/${_SERVICE_NAME}:$COMMIT_SHA'
+      - '--region=${_REGION}'
+      - '--platform=managed'
+      - '--port=8080'
+      - '--min-instances=0'
+      - '--max-instances=2'
+      - '--cpu=1'
+      - '--memory=512Mi'
+      - '--allow-unauthenticated'
+      - '--set-secrets=Jwt__SigningKey=TENDERFORGE_JWT_KEY:latest,ConnectionStrings__RfpEngineSql=TENDERFORGE_SQL_CONN:latest'
+
+images:
+  - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO_NAME}/${_SERVICE_NAME}:$COMMIT_SHA'
+options:
+  logging: CLOUD_LOGGING_ONLY

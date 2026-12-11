@@ -1,0 +1,6 @@
+{
+  "name": "TenderForge — Automated RFP & Proposal Response Engine",
+  "description": "Multi-tenant B2B SaaS platform for automated RFP parsing, compliance matrix extraction, grounded RAG proposal drafting with citations, SME approval workflows, and full Service/UI/Mobile architecture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

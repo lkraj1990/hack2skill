@@ -1,0 +1,283 @@
+openapi: 3.1.0
+info:
+  title: TenderForge Automated RFP & Proposal Response Engine API
+  version: 1.0.0
+  description: >
+    Multi-tenant B2B SaaS Minimal API built on .NET 10 and EF Core Code-First (Clean Architecture)
+    for Knowledge Vault management, RFP parsing, Compliance Matrix generation, Grounded RAG drafting,
+    Gap detection, SME approval workflows, and branded DOCX/XLSX/PDF export.
+servers:
+  - url: https://api.tenderforge.enterprise/v1
+    description: Production TLS 1.3 Multi-Tenant Gateway
+  - url: http://localhost:5000/v1
+    description: Local .NET 10 Kestrel Development
+security:
+  - BearerAuth: []
+    TenantHeader: []
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    TenantHeader:
+      type: apiKey
+      in: header
+      name: X-Tenant-Id
+  schemas:
+    LifecycleState:
+      type: string
+      enum: [Draft, Approved, Deprecated]
+    ComplianceStatus:
+      type: string
+      enum: [Compliant, PartiallyCompliant, NonCompliant, NeedsVerification]
+    ResponseTone:
+      type: string
+      enum: [ExecutiveSummary, DetailedTechnical, StructuredMatrixCell]
+    ApprovalStage:
+      type: string
+      enum: [SmeDraftCompletion, ComplianceLegalSignOff, ExecutiveApprovalGate, ReadyForExport]
+    VaultDocumentDto:
+      type: object
+      required: [id, tenantId, fileName, category, lifecycleState, targetSectors, clientSizeTier]
+      properties:
+        id: { type: string, format: uuid }
+        tenantId: { type: string, format: uuid }
+        fileName: { type: string }
+        category: { type: string, enum: [Proposal, Certificate, CV, CaseStudy, Financial, LegalSLA] }
+        lifecycleState: { $ref: '#/components/schemas/LifecycleState' }
+        targetSectors: { type: array, items: { type: string } }
+        clientSizeTier: { type: string, enum: [SMB, MidMarket, Enterprise, GovernmentPublicTender] }
+        dealValueMinUsd: { type: number }
+        dealValueMaxUsd: { type: number }
+        domainTags: { type: array, items: { type: string } }
+        expiresAt: { type: string, format: date-time, nullable: true }
+        daysUntilExpiry: { type: integer, nullable: true }
+    ComplianceRequirementDto:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        referenceCode: { type: string }
+        sectionCategory: { type: string, enum: [TechnicalSpecifications, MandatoryQualifications, CommercialTerms, SlaRequirements] }
+        requirementText: { type: string }
+        status: { $ref: '#/components/schemas/ComplianceStatus' }
+        matchScorePercent: { type: integer }
+        matchedSourceDocument: { type: string, nullable: true }
+        flaggedForAddendumReReview: { type: boolean }
+    RagDraftRequest:
+      type: object
+      required: [requirementId, tone]
+      properties:
+        requirementId: { type: string, format: uuid }
+        tone: { $ref: '#/components/schemas/ResponseTone' }
+        maxCharacters: { type: integer, nullable: true }
+    RagDraftResponse:
+      type: object
+      properties:
+        requirementId: { type: string, format: uuid }
+        draftedText: { type: string }
+        confidenceScore: { type: number }
+        abstainedDueToLowRelevance: { type: boolean }
+        citations:
+          type: array
+          items:
+            type: object
+            properties:
+              documentName: { type: string }
+              pageNumber: { type: integer }
+              paragraphNumber: { type: integer }
+              relevanceScore: { type: number }
+    RegisterUserRequest:
+      type: object
+      required: [email, fullName, password, role]
+      properties:
+        email: { type: string, format: email }
+        fullName: { type: string }
+        password: { type: string, minLength: 10 }
+        role: { type: string, enum: [ProposalManager, SubjectMatterExpert, ComplianceLegalReviewer, ExecutiveApprover, SuperAdmin] }
+        tenantId: { type: string, format: uuid, nullable: true }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+    AuthTokenResponse:
+      type: object
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        expiresAtUtc: { type: string, format: date-time }
+        tokenType: { type: string, example: Bearer }
+        user:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            tenantId: { type: string, format: uuid }
+            email: { type: string }
+            fullName: { type: string }
+            role: { type: string }
+    ApiErrorResponse:
+      type: object
+      properties:
+        statusCode: { type: integer }
+        errorCode: { type: string }
+        message: { type: string }
+        traceId: { type: string, nullable: true }
+paths:
+  /api/v1/auth/register:
+    post:
+      summary: Register a new tenant user and issue JWT tokens
+      tags: [Authentication & JWT]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterUserRequest' }
+      responses:
+        '201':
+          description: User created and JWT issued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthTokenResponse' }
+  /api/v1/auth/login:
+    post:
+      summary: Authenticate user credentials and issue Bearer JWT + refresh token
+      tags: [Authentication & JWT]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: JWT issued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthTokenResponse' }
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiErrorResponse' }
+  /api/v1/auth/me:
+    get:
+      summary: Get current authenticated user profile from JWT claims
+      tags: [Authentication & JWT]
+      responses:
+        '200':
+          description: Authenticated user details
+  /api/v1/vault/documents:
+    get:
+      summary: List Knowledge Vault assets with lifecycle and expiry filtering
+      tags: [Module 1 - Knowledge Vault]
+      parameters:
+        - name: lifecycleState
+          in: query
+          schema: { $ref: '#/components/schemas/LifecycleState' }
+        - name: expiringWithinDays
+          in: query
+          schema: { type: integer, enum: [7, 30, 60] }
+      responses:
+        '200':
+          description: Filtered tenant vault documents
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/VaultDocumentDto' }
+    post:
+      summary: Ingest and semantically tag a new Knowledge Vault asset
+      tags: [Module 1 - Knowledge Vault]
+      responses:
+        '201':
+          description: Document queued for encrypted storage and vector indexing
+  /api/v1/rfp/projects/{projectId}/compliance-matrix:
+    get:
+      summary: Retrieve structured Compliance Matrix for an ingested RFP
+      tags: [Module 2 - RFP Parser & Matrix]
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Structured compliance rows
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ComplianceRequirementDto' }
+  /api/v1/rfp/projects/{projectId}/addendum-diff:
+    post:
+      summary: Run side-by-side Addendum & Corrigendum visual diff and flag affected answers
+      tags: [Module 2 - RFP Parser & Matrix]
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Diff summary with inserted, edited, and deleted clauses
+  /api/v1/drafting/generate:
+    post:
+      summary: Generate zero-hallucination RAG response with mandatory inline citations
+      tags: [Module 3 - Grounded RAG Drafting]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RagDraftRequest' }
+      responses:
+        '200':
+          description: Grounded draft or [MISSING EVIDENCE GAP FLAGGED] abstention
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RagDraftResponse' }
+  /api/v1/gaps/projects/{projectId}:
+    get:
+      summary: Fetch Missing Document & Compliance Gap Register
+      tags: [Module 4 - Gap Detector]
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Central gap register items
+  /api/v1/workflow/tasks/{taskId}/sign-off:
+    post:
+      summary: Advance multi-stage approval gate (SME -> Compliance/Legal -> Executive)
+      tags: [Module 5 - SME Workflow]
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Approval stage advanced with immutable audit trail entry
+  /api/v1/export/projects/{projectId}:
+    post:
+      summary: Export original layout-preserved XLSX/DOCX or branded PDF proposal
+      tags: [Module 6 - Export & Analytics]
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Export job result (blocked if approval gates incomplete)
+  /api/v1/admin/billing/quotas:
+    get:
+      summary: Retrieve tenant subscription tier, seat usage, and monthly RFP parsing quotas
+      tags: [Module 7 - Multi-Tenant SaaS Admin]
+      responses:
+        '200':
+          description: Current tenant quota metrics
