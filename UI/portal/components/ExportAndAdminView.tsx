@@ -1,6 +1,7 @@
-import { Download, Lock, ShieldCheck } from 'lucide-react';
+import { Download, FileText, Lock, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { authorizedFetch } from '../services/apiClient';
 import { AppDispatch, RootState, updateTenantTierInSql } from '../store/rfpStore';
 import type { SubscriptionTier } from '../types/rfp';
 
@@ -61,6 +62,23 @@ export function ExportAndAdminView() {
     setExportStatus(`Generated ${format} package (${requirements.length} requirements included).`);
   };
 
+  const handleDownloadPrototypeDeck = async () => {
+    try {
+      const res = await authorizedFetch('/api/prototype-deck');
+      if (!res.ok) throw new Error('Unable to download prototype deck PDF.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'TenderForge_Prototype_Deck.pdf';
+      link.click();
+      URL.revokeObjectURL(url);
+      setExportStatus('Downloaded 10-slide Prototype Deck PDF from Document folder.');
+    } catch (err) {
+      setExportStatus(err instanceof Error ? err.message : 'Unable to download prototype deck PDF.');
+    }
+  };
+
   return (
     <div className="space-y-8">
       {/* Module 6.1: Multi-Format Export Engine */}
@@ -75,8 +93,18 @@ export function ExportAndAdminView() {
               embedded certificate annexures.
             </p>
           </div>
-          <div className="text-xs font-mono tabular-nums text-slate-700 bg-slate-100 px-3 py-1.5 rounded-lg">
-            Sign-Off Readiness: {readyCount}/{requirements.length} Executive Gate+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleDownloadPrototypeDeck}
+              className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Download Prototype Deck (PDF)</span>
+            </button>
+            <div className="text-xs font-mono tabular-nums text-slate-700 bg-slate-100 px-3 py-1.5 rounded-lg">
+              Sign-Off Readiness: {readyCount}/{requirements.length} Executive Gate+
+            </div>
           </div>
         </div>
 

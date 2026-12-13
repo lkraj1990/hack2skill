@@ -1067,6 +1067,17 @@ async function startServer() {
     res.sendFile(videoPath);
   });
 
+  app.get('/api/prototype-deck', requireJwtAuth, (_req, res) => {
+    const pdfPath = path.resolve(process.cwd(), 'Document', 'TenderForge_Prototype_Deck.pdf');
+    if (!fs.existsSync(pdfPath)) {
+      res.status(404).json({ error: 'Prototype deck PDF not found in Document folder.' });
+      return;
+    }
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline; filename="TenderForge_Prototype_Deck.pdf"');
+    res.sendFile(pdfPath);
+  });
+
   app.post('/api/rag/draft', requireJwtAuth, async (req: AuthedRequest, res) => {
     try {
       const { requirementId, requirementText, referenceCode, tone, approvedChunks } = req.body as {
