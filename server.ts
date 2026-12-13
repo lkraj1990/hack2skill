@@ -1056,6 +1056,17 @@ async function startServer() {
     }
   });
 
+  app.get('/api/demo-video', requireJwtAuth, (_req, res) => {
+    const videoPath = path.resolve(process.cwd(), 'Document', 'TenderForge_Demo_Walkthrough.mp4');
+    if (!fs.existsSync(videoPath)) {
+      res.status(404).json({ error: 'Demo video file not found in Document folder.' });
+      return;
+    }
+    res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('Content-Disposition', 'inline; filename="TenderForge_Demo_Walkthrough.mp4"');
+    res.sendFile(videoPath);
+  });
+
   app.post('/api/rag/draft', requireJwtAuth, async (req: AuthedRequest, res) => {
     try {
       const { requirementId, requirementText, referenceCode, tone, approvedChunks } = req.body as {
