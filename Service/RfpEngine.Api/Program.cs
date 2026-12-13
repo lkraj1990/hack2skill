@@ -5,7 +5,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using RfpEngine.Api.Endpoints;
 using RfpEngine.Application.Contracts;
 using RfpEngine.Domain.Enum;
@@ -88,18 +88,13 @@ builder.Services.AddSwaggerGen(options =>
         In = ParameterLocation.Header,
         Type = SecuritySchemeType.Http,
         Scheme = "bearer",
-        BearerFormat = "JWT",
-        Reference = new OpenApiReference
-        {
-            Type = ReferenceType.SecurityScheme,
-            Id = "Bearer"
-        }
+        BearerFormat = "JWT"
     };
 
     options.AddSecurityDefinition("Bearer", bearerScheme);
-    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
     {
-        { bearerScheme, Array.Empty<string>() }
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = []
     });
 });
 
@@ -207,7 +202,7 @@ internal sealed class TenantHeaderOperationFilter : IOperationFilter
             In = ParameterLocation.Header,
             Required = false,
             Description = "Optional tenant organization UUID override when testing multi-tenant isolation.",
-            Schema = new OpenApiSchema { Type = "string", Format = "uuid" }
+            Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uuid" }
         });
     }
 }

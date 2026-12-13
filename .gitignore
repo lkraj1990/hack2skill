@@ -6,3 +6,13 @@ coverage/
 *.log
 .env*
 !.env.example
+/.vs/CopilotSnapshots/8C799F680F10084AA8EC649CDCB67B71
+/Service/.vs/RfpEngine
+/Service/RfpEngine.Api/bin
+/Service/RfpEngine.Api/obj
+/Service/RfpEngine.Application/bin
+/Service/RfpEngine.Application/obj
+/Service/RfpEngine.Domain/obj
+/Service/RfpEngine.Infrastructure/bin
+/Service/RfpEngine.Infrastructure/obj
+/Service/RfpEngine.Domain/bin
