@@ -1,4 +1,5 @@
-import { logout, setSessionTokens } from '../store/authSlice';
+import { logout, normalizeAuthEnvelope, setSessionTokens } from '../store/authSlice';
+import type { AuthEnvelope } from '../store/authSlice';
 import { store } from '../store/store';
 
 export async function authorizedFetch(input: RequestInfo | URL, init: RequestInit = {}) {
@@ -22,8 +23,8 @@ export async function authorizedFetch(input: RequestInfo | URL, init: RequestIni
       body: JSON.stringify({ refreshToken: state.auth.refreshToken }),
     });
     if (refreshRes.ok) {
-      const refreshed = await refreshRes.json();
-      store.dispatch(setSessionTokens(refreshed));
+      const refreshed: AuthEnvelope = await refreshRes.json();
+      store.dispatch(setSessionTokens(normalizeAuthEnvelope(refreshed)));
       headers.set('Authorization', `Bearer ${refreshed.accessToken}`);
       response = await fetch(input, { ...init, headers });
     } else {

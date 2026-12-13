@@ -4,6 +4,9 @@
 - **API (`Service/`)** -> Deployed to **Google Cloud Run** (Always Free tier: 2M requests/month, scale-to-zero `min-instances=0`, `512Mi` RAM) with optional **Google Cloud API Gateway** (`Service/docs/openapi.yaml`).
 - **UI (`UI/`)** -> Deployed to **Google App Engine Standard** (`F1` Always Free tier: 28 frontend instance-hours/day, static SPA hosting with HTTPS).
 
+## Local UI development
+Configure the API's SQL Server connection and start the API with `dotnet run --project Service\RfpEngine.Api` from the repository root. In another terminal, run `npm install` and `npm run dev` in `UI\`. Vite proxies `/api` requests to the API's HTTPS launch profile on port 51402; restart Vite after changing its configuration.
+
 ## One-Time Setup
 1. Connect your GitHub repository in **Google Cloud Console -> Cloud Build -> Repositories**.
 2. Populate your secrets in **Secret Manager**:
